@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="766" height="346" viewBox="0 0 766 346" role="img" aria-label="beaconhunter scan">
+<style>text{font-family:ui-monospace,'Cascadia Mono','SFMono-Regular',Menlo,Consolas,monospace;font-size:14px;white-space:pre}</style>
+<rect width="766" height="346" rx="10" fill="#1e1e2e"/>
+<path d="M0 10a10 10 0 0 1 10-10h746a10 10 0 0 1 10 10v24H0z" fill="#181825"/>
+<circle cx="18" cy="17.0" r="6" fill="#f38ba8"/>
+<circle cx="38" cy="17.0" r="6" fill="#f9e2af"/>
+<circle cx="58" cy="17.0" r="6" fill="#a6e3a1"/>
+<text x="383.0" y="22.0" fill="#6c7086" text-anchor="middle">beaconhunter scan</text>
+<text x="18" y="52" xml:space="preserve"><tspan fill="#a6e3a1">$</tspan><tspan fill="#cdd6f4"> beaconhunter scan samples/sample.csv --allowlist samples/allowlist.txt --top 8</tspan></text>
+<text x="18" y="71" xml:space="preserve"><tspan fill="#cdd6f4">beaconhunter 0.5.0  |  9450 connections, 140 channels with &gt;= 8 conns</tspan></text>
+<text x="18" y="90" xml:space="preserve"></text>
+<text x="18" y="109" xml:space="preserve"><tspan fill="#cdd6f4">#  SCORE              SEV   SOURCE     DESTINATION         CONNS  PERIOD  JITTER  BYTES</tspan></text>
+<text x="18" y="128" xml:space="preserve"><tspan fill="#cdd6f4">-  -----  ----------  ----  ---------  ------------------  -----  ------  ------  -----</tspan></text>
+<text x="18" y="147" xml:space="preserve"><tspan fill="#cdd6f4">1   95.7  ##########  HIGH  10.0.0.41  198.51.100.77:8443     91  15m09s      6%    786</tspan></text>
+<text x="18" y="166" xml:space="preserve"><tspan fill="#cdd6f4">2   93.0  #########.  HIGH  10.0.0.23  203.0.113.50:443     1439   1m00s     15%    679</tspan></text>
+<text x="18" y="185" xml:space="preserve"><tspan fill="#cdd6f4">3   28.3  ###.......  LOW   10.0.0.35  198.51.100.108:443      9    1.7s     29%  29127</tspan></text>
+<text x="18" y="204" xml:space="preserve"><tspan fill="#cdd6f4">4   27.7  ###.......  LOW   10.0.0.29  192.0.2.51:80          10    5.2s     54%  43656</tspan></text>
+<text x="18" y="223" xml:space="preserve"><tspan fill="#cdd6f4">5   27.5  ###.......  LOW   10.0.0.23  203.0.113.80:443      609   2m09s    105%   1585</tspan></text>
+<text x="18" y="242" xml:space="preserve"><tspan fill="#cdd6f4">6   26.8  ###.......  LOW   10.0.0.11  203.0.113.80:443      568   1m36s    101%   1762</tspan></text>
+<text x="18" y="261" xml:space="preserve"><tspan fill="#cdd6f4">7   26.5  ###.......  LOW   10.0.0.35  203.0.113.80:443      539   2m53s    102%   1666</tspan></text>
+<text x="18" y="280" xml:space="preserve"><tspan fill="#cdd6f4">8   26.2  ###.......  LOW   10.0.0.41  192.0.2.30:443          8    3.4s     27%  30312</tspan></text>
+<text x="18" y="299" xml:space="preserve"></text>
+<text x="18" y="318" xml:space="preserve"><tspan fill="#cdd6f4">Drill down:  beaconhunter show samples/sample.csv 10.0.0.41 198.51.100.77 --port 8443</tspan></text>
+</svg>

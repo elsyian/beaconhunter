@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="607" height="650" viewBox="0 0 607 650" role="img" aria-label="beaconhunter show">
+<style>text{font-family:ui-monospace,'Cascadia Mono','SFMono-Regular',Menlo,Consolas,monospace;font-size:14px;white-space:pre}</style>
+<rect width="607" height="650" rx="10" fill="#1e1e2e"/>
+<path d="M0 10a10 10 0 0 1 10-10h587a10 10 0 0 1 10 10v24H0z" fill="#181825"/>
+<circle cx="18" cy="17.0" r="6" fill="#f38ba8"/>
+<circle cx="38" cy="17.0" r="6" fill="#f9e2af"/>
+<circle cx="58" cy="17.0" r="6" fill="#a6e3a1"/>
+<text x="303.5" y="22.0" fill="#6c7086" text-anchor="middle">beaconhunter show</text>
+<text x="18" y="52" xml:space="preserve"><tspan fill="#a6e3a1">$</tspan><tspan fill="#cdd6f4"> beaconhunter show samples/sample.csv 10.0.0.41 198.51.100.77</tspan></text>
+<text x="18" y="71" xml:space="preserve"><tspan fill="#cdd6f4">Channel   10.0.0.41 -&gt; 198.51.100.77:8443  (tcp)</tspan></text>
+<text x="18" y="90" xml:space="preserve"><tspan fill="#cdd6f4">Score     95.7/100  [###################.]  HIGH</tspan></text>
+<text x="18" y="109" xml:space="preserve"><tspan fill="#cdd6f4">Seen      2026-03-02 00:01:57  -&gt;  2026-03-02 23:55:55 UTC</tspan></text>
+<text x="18" y="128" xml:space="preserve"><tspan fill="#cdd6f4">Conns     91   period ~15m09s   jitter 6%   median bytes 786</tspan></text>
+<text x="18" y="147" xml:space="preserve"><tspan fill="#cdd6f4">Gaps      min 13m34s  median 15m16s  max 43m48s</tspan></text>
+<text x="18" y="166" xml:space="preserve"></text>
+<text x="18" y="185" xml:space="preserve"><tspan fill="#cdd6f4">Feature breakdown</tspan></text>
+<text x="18" y="204" xml:space="preserve"><tspan fill="#cdd6f4">  regularity    0.94  ###################.</tspan></text>
+<text x="18" y="223" xml:space="preserve"><tspan fill="#cdd6f4">  periodicity   0.98  ####################</tspan></text>
+<text x="18" y="242" xml:space="preserve"><tspan fill="#cdd6f4">  size          0.96  ###################.</tspan></text>
+<text x="18" y="261" xml:space="preserve"><tspan fill="#cdd6f4">  skew          0.94  ###################.</tspan></text>
+<text x="18" y="280" xml:space="preserve"><tspan fill="#cdd6f4">  coverage      1.00  ####################</tspan></text>
+<text x="18" y="299" xml:space="preserve"></text>
+<text x="18" y="318" xml:space="preserve"><tspan fill="#cdd6f4">Timeline  2026-03-02 00:00:15 .. 2026-03-02 23:59:22</tspan></text>
+<text x="18" y="337" xml:space="preserve"><tspan fill="#cdd6f4">  |@=@=@ ==@=@@=@==@=@=@=@=@=@=@=@=@=@=@==@=@=@=@=@=====@=@=@=@ @=@|</tspan></text>
+<text x="18" y="356" xml:space="preserve"></text>
+<text x="18" y="375" xml:space="preserve"><tspan fill="#cdd6f4">Inter-arrival histogram</tspan></text>
+<text x="18" y="394" xml:space="preserve"><tspan fill="#cdd6f4">   13m34s - 13m48s  | ########################### 10</tspan></text>
+<text x="18" y="413" xml:space="preserve"><tspan fill="#cdd6f4">   13m48s - 14m02s  | ########### 4</tspan></text>
+<text x="18" y="432" xml:space="preserve"><tspan fill="#cdd6f4">   14m02s - 14m17s  | ########### 4</tspan></text>
+<text x="18" y="451" xml:space="preserve"><tspan fill="#cdd6f4">   14m17s - 14m31s  | ######## 3</tspan></text>
+<text x="18" y="470" xml:space="preserve"><tspan fill="#cdd6f4">   14m31s - 14m46s  | ################### 7</tspan></text>
+<text x="18" y="489" xml:space="preserve"><tspan fill="#cdd6f4">   14m46s - 15m00s  | ##################### 8</tspan></text>
+<text x="18" y="508" xml:space="preserve"><tspan fill="#cdd6f4">   15m00s - 15m14s  | ######################## 9</tspan></text>
+<text x="18" y="527" xml:space="preserve"><tspan fill="#cdd6f4">   15m14s - 15m29s  | ################### 7</tspan></text>
+<text x="18" y="546" xml:space="preserve"><tspan fill="#cdd6f4">   15m29s - 15m43s  | ################ 6</tspan></text>
+<text x="18" y="565" xml:space="preserve"><tspan fill="#cdd6f4">   15m43s - 15m58s  | ######################################## 15</tspan></text>
+<text x="18" y="584" xml:space="preserve"><tspan fill="#cdd6f4">   15m58s - 16m12s  | ########### 4</tspan></text>
+<text x="18" y="603" xml:space="preserve"><tspan fill="#cdd6f4">   16m12s - 16m26s  | ######################## 9</tspan></text>
+<text x="18" y="622" xml:space="preserve"><tspan fill="#cdd6f4">           &gt; 16m26s | (4 longer gaps not shown)</tspan></text>
+</svg>
