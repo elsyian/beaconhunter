@@ -11,10 +11,11 @@ from typing import TextIO
 
 from . import __version__
 from .allowlist import Allowlist
+from .htmlreport import ReportInfo, render_html
 from .models import Connection
 from .parsers import LogFormatError, ParseStats, load_log
 from .render import detail_report, results_table
-from .scoring import group_by_pair, score_connections, score_pair
+from .scoring import PairScore, group_by_pair, score_connections, score_pair
 from .simulate import DEFAULT_START, MAX_HOSTS, default_beacons, simulate, write_csv, write_zeek
 
 
@@ -25,6 +26,10 @@ def _load_allowlist(args: argparse.Namespace) -> Allowlist | None:
     for entry in getattr(args, "allow", None) or []:
         al.add(entry)
     return al if len(al) else None
+
+
+# How many top channels get charts in the HTML report.
+HTML_DETAIL = 5
 
 
 def _load(args: argparse.Namespace) -> tuple[list[Connection], ParseStats]:
@@ -45,10 +50,34 @@ def _shell_arg(text: str) -> str:
     return f'"{text}"' if any(c.isspace() for c in text) else text
 
 
+def _write_html(
+    args: argparse.Namespace,
+    conns: list[Connection],
+    results: list[PairScore],
+    shown: list[PairScore],
+    stats: ParseStats,
+) -> None:
+    detail_keys = {r.key for r in shown[:HTML_DETAIL]}
+    by_key = group_by_pair(c for c in conns if c.key in detail_keys)
+    info = ReportInfo(
+        source=str(args.log),
+        connections=len(conns),
+        channels_scored=len(results),
+        window_start=min((c.ts for c in conns), default=0.0),
+        window_end=max((c.ts for c in conns), default=0.0),
+        skipped_lines=stats.skipped,
+    )
+    with open(args.html, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(render_html(shown, by_key, info, detail_count=HTML_DETAIL))
+    print(f"beaconhunter: wrote HTML report to {args.html}", file=sys.stderr)
+
+
 def cmd_scan(args: argparse.Namespace) -> int:
     conns, stats = _load(args)
     results = score_connections(conns, min_conns=args.min_conns, allowlist=_load_allowlist(args))
     shown = [r for r in results if r.score >= args.min_score][: args.top]
+    if args.html:
+        _write_html(args, conns, results, shown, stats)
     if args.json:
         payload = {
             "log": str(args.log),
@@ -204,6 +233,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="extra allowlist rule, e.g. '*:123' or '192.0.2.0/24' (repeatable)",
     )
     s.add_argument("--json", action="store_true", help="emit machine-readable JSON")
+    s.add_argument(
+        "--html",
+        metavar="FILE",
+        help=f"also write a self-contained HTML report (table + charts for the top {HTML_DETAIL})",
+    )
     s.add_argument(
         "--strict", action="store_true", help="fail on the first malformed line instead of skipping it"
     )
