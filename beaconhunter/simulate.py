@@ -41,6 +41,8 @@ DNS_SERVER = "10.0.0.2"
 NTP_SERVER = "192.0.2.123"
 UPDATE_SERVER = "198.51.100.20"
 CHAT_SERVER = "203.0.113.80"
+# host_ips() hands out 10.0.0.11, .17, .23, ... so this keeps them inside the /24.
+MAX_HOSTS = 40
 WEB_POOL = [f"192.0.2.{n}" for n in range(30, 60)] + [f"198.51.100.{n}" for n in range(100, 115)]
 
 
@@ -58,6 +60,19 @@ class BeaconSpec:
     miss_rate: float = 0.0
     task_rate: float = 0.02
     proto: str = "tcp"
+
+    def __post_init__(self) -> None:
+        # A zero/negative interval or jitter >= 100% would make gen_beacon loop
+        # forever (or go backwards in time), so reject them up front.
+        if not (self.interval > 0 and math.isfinite(self.interval)):
+            raise ValueError(f"beacon interval must be a positive number, got {self.interval}")
+        if not 0 <= self.jitter < 1:
+            raise ValueError(f"beacon jitter must be in [0, 1), got {self.jitter}")
+        for name in ("miss_rate", "task_rate"):
+            if not 0 <= getattr(self, name) < 1:
+                raise ValueError(f"beacon {name} must be in [0, 1), got {getattr(self, name)}")
+        if self.bytes_out < 1 or self.bytes_in < 1:
+            raise ValueError("beacon byte sizes must be positive")
 
 
 def default_beacons(
@@ -81,6 +96,8 @@ def default_beacons(
 
 def host_ips(n: int) -> list[str]:
     """Internal client addresses; with n=6 these include .23 and .41."""
+    if not 1 <= n <= MAX_HOSTS:
+        raise ValueError(f"hosts must be between 1 and {MAX_HOSTS}, got {n}")
     return [f"10.0.0.{11 + 6 * i}" for i in range(n)]
 
 
@@ -182,6 +199,10 @@ def simulate(
     beacons: Sequence[BeaconSpec] | None = None,
 ) -> list[Connection]:
     """Generate benign traffic plus the given beacons, sorted by time."""
+    if not (hours > 0 and math.isfinite(hours)):
+        raise ValueError(f"hours must be a positive number, got {hours}")
+    if not (math.isfinite(start) and 0 <= start < 253402300800 - hours * 3600):
+        raise ValueError(f"start must be a Unix timestamp, got {start}")
     rng = random.Random(seed)
     end = start + hours * 3600
     beacons = default_beacons() if beacons is None else beacons
