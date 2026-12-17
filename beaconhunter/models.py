@@ -14,12 +14,17 @@ class PairKey(NamedTuple):
     port: int
 
     def __str__(self) -> str:
-        return f"{self.src} -> {self.dst}:{self.port}"
+        dst = f"[{self.dst}]" if ":" in self.dst else self.dst  # bracket IPv6
+        return f"{self.src} -> {dst}:{self.port}"
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Connection:
-    """One network connection, normalised from any supported log format."""
+    """One network connection, normalised from any supported log format.
+
+    ``slots=True`` keeps per-connection memory small, which matters because a
+    day of Zeek data from a busy network is millions of rows.
+    """
 
     ts: float
     src: str

@@ -3,17 +3,19 @@
 from __future__ import annotations
 
 import argparse
+import ipaddress
 import json
+import math
 import sys
 from typing import TextIO
 
 from . import __version__
 from .allowlist import Allowlist
 from .models import Connection
-from .parsers import LogFormatError, load_log
+from .parsers import LogFormatError, ParseStats, load_log
 from .render import detail_report, results_table
 from .scoring import group_by_pair, score_connections, score_pair
-from .simulate import DEFAULT_START, default_beacons, simulate, write_csv, write_zeek
+from .simulate import DEFAULT_START, MAX_HOSTS, default_beacons, simulate, write_csv, write_zeek
 
 
 def _load_allowlist(args: argparse.Namespace) -> Allowlist | None:
@@ -25,14 +27,33 @@ def _load_allowlist(args: argparse.Namespace) -> Allowlist | None:
     return al if len(al) else None
 
 
+def _load(args: argparse.Namespace) -> tuple[list[Connection], ParseStats]:
+    """Load the log and warn (on stderr) about any rows that were skipped."""
+    stats = ParseStats()
+    conns = load_log(args.log, args.format, stats=stats, strict=args.strict)
+    if stats.skipped:
+        print(
+            f"beaconhunter: warning: skipped {stats.skipped} malformed line(s) "
+            f"(first: {stats.errors[0]}); use --strict to fail instead",
+            file=sys.stderr,
+        )
+    return conns, stats
+
+
+def _shell_arg(text: str) -> str:
+    """Quote a path for the copy-paste drill-down hint if it contains spaces."""
+    return f'"{text}"' if any(c.isspace() for c in text) else text
+
+
 def cmd_scan(args: argparse.Namespace) -> int:
-    conns = load_log(args.log, args.format)
+    conns, stats = _load(args)
     results = score_connections(conns, min_conns=args.min_conns, allowlist=_load_allowlist(args))
     shown = [r for r in results if r.score >= args.min_score][: args.top]
     if args.json:
         payload = {
             "log": str(args.log),
             "connections": len(conns),
+            "skipped_lines": stats.skipped,
             "channels_scored": len(results),
             "results": [r.to_dict() for r in shown],
         }
@@ -45,17 +66,29 @@ def cmd_scan(args: argparse.Namespace) -> int:
     print(results_table(shown))
     if shown and shown[0].score >= 60:
         top = shown[0].key
-        print(f"\nDrill down:  beaconhunter show {args.log} {top.src} {top.dst} --port {top.port}")
+        print(
+            f"\nDrill down:  beaconhunter show {_shell_arg(str(args.log))} "
+            f"{top.src} {top.dst} --port {top.port}"
+        )
     return 0
 
 
+def _normalise_host(text: str) -> str:
+    """Accept the same address in any spelling the parser might have normalised."""
+    try:
+        return str(ipaddress.ip_address(text.strip()))
+    except ValueError:
+        raise ValueError(f"not an IP address: {text!r}") from None
+
+
 def cmd_show(args: argparse.Namespace) -> int:
-    conns = load_log(args.log, args.format)
+    src, dst = _normalise_host(args.src), _normalise_host(args.dst)
+    conns, _ = _load(args)
     if not conns:
         print("log is empty", file=sys.stderr)
         return 1
     start, end = min(c.ts for c in conns), max(c.ts for c in conns)
-    groups = group_by_pair(c for c in conns if c.src == args.src and c.dst == args.dst)
+    groups = group_by_pair(c for c in conns if c.src == src and c.dst == dst)
     if args.port is not None:
         groups = {k: v for k, v in groups.items() if k.port == args.port}
     if not groups:
@@ -110,6 +143,34 @@ def cmd_simulate(args: argparse.Namespace) -> int:
     return 0
 
 
+def _positive_int(text: str) -> int:
+    value = int(text)
+    if value < 1:
+        raise argparse.ArgumentTypeError(f"must be a positive integer, got {text}")
+    return value
+
+
+def _port(text: str) -> int:
+    value = int(text)
+    if not 0 <= value <= 65535:
+        raise argparse.ArgumentTypeError(f"port must be 0-65535, got {text}")
+    return value
+
+
+def _positive_float(text: str) -> float:
+    value = float(text)
+    if not (value > 0 and math.isfinite(value)):
+        raise argparse.ArgumentTypeError(f"must be a positive number, got {text}")
+    return value
+
+
+def _fraction(text: str) -> float:
+    value = float(text)
+    if not 0 <= value < 1:
+        raise argparse.ArgumentTypeError(f"must be in [0, 1), got {text}")
+    return value
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="beaconhunter",
@@ -126,12 +187,14 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--format", choices=fmts, default="auto", help=fmt_help)
     s.add_argument(
         "--min-conns",
-        type=int,
+        type=_positive_int,
         default=8,
         metavar="N",
         help="ignore channels with fewer connections (default: 8)",
     )
-    s.add_argument("--top", type=int, default=15, metavar="K", help="show the top K channels (default: 15)")
+    s.add_argument(
+        "--top", type=_positive_int, default=15, metavar="K", help="show the top K channels (default: 15)"
+    )
     s.add_argument("--min-score", type=float, default=0.0, help="hide results scoring below this")
     s.add_argument("--allowlist", metavar="FILE", help="file of known-good destinations to suppress")
     s.add_argument(
@@ -141,27 +204,37 @@ def build_parser() -> argparse.ArgumentParser:
         help="extra allowlist rule, e.g. '*:123' or '192.0.2.0/24' (repeatable)",
     )
     s.add_argument("--json", action="store_true", help="emit machine-readable JSON")
+    s.add_argument(
+        "--strict", action="store_true", help="fail on the first malformed line instead of skipping it"
+    )
     s.set_defaults(func=cmd_scan)
 
     sh = sub.add_parser("show", help="drill into one src -> dst channel with ASCII charts")
     sh.add_argument("log")
     sh.add_argument("src")
     sh.add_argument("dst")
-    sh.add_argument("--port", type=int, help="destination port (default: highest-scoring port)")
+    sh.add_argument("--port", type=_port, help="destination port (default: highest-scoring port)")
     sh.add_argument("--format", choices=fmts, default="auto", help=fmt_help)
+    sh.add_argument(
+        "--strict", action="store_true", help="fail on the first malformed line instead of skipping it"
+    )
     sh.set_defaults(func=cmd_show)
 
     sim = sub.add_parser("simulate", help="generate demo traffic with planted beacons")
     sim.add_argument("-o", "--output", default="-", help="output file (default: stdout)")
     sim.add_argument("--format", choices=["csv", "zeek"], default="csv")
-    sim.add_argument("--hours", type=float, default=24.0)
-    sim.add_argument("--hosts", type=int, default=6)
+    sim.add_argument("--hours", type=_positive_float, default=24.0)
+    sim.add_argument(
+        "--hosts", type=_positive_int, default=6, help=f"internal hosts, 1-{MAX_HOSTS} (default: 6)"
+    )
     sim.add_argument("--seed", type=int, default=1337)
     sim.add_argument("--start", type=float, default=DEFAULT_START, help="start time (unix epoch)")
-    sim.add_argument("--interval", type=float, default=60.0, help="fast beacon sleep in seconds")
-    sim.add_argument("--jitter", type=float, default=0.2, help="fast beacon jitter fraction (0.2 = 20%%)")
-    sim.add_argument("--slow-interval", type=float, default=900.0, help="slow beacon sleep in seconds")
-    sim.add_argument("--slow-jitter", type=float, default=0.1)
+    sim.add_argument("--interval", type=_positive_float, default=60.0, help="fast beacon sleep in seconds")
+    sim.add_argument("--jitter", type=_fraction, default=0.2, help="fast beacon jitter fraction (0.2 = 20%%)")
+    sim.add_argument(
+        "--slow-interval", type=_positive_float, default=900.0, help="slow beacon sleep in seconds"
+    )
+    sim.add_argument("--slow-jitter", type=_fraction, default=0.1, help="slow beacon jitter fraction")
     sim.add_argument("--no-beacons", action="store_true", help="benign traffic only")
     sim.set_defaults(func=cmd_simulate)
     return p
@@ -170,7 +243,10 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
-        return args.func(args)
+        status: int = args.func(args)
+        return status
+    except KeyboardInterrupt:
+        return 130
     except BrokenPipeError:  # e.g. piped into `head`
         return 0
     except (OSError, LogFormatError, ValueError) as exc:
