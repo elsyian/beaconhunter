@@ -16,14 +16,14 @@ from __future__ import annotations
 
 import statistics
 from collections import defaultdict
+from collections.abc import Iterable
 from dataclasses import asdict, dataclass, field
-from typing import Dict, Iterable, List, Optional
 
 from . import features as F
 from .allowlist import Allowlist
 from .models import Connection, PairKey
 
-WEIGHTS: Dict[str, float] = {
+WEIGHTS: dict[str, float] = {
     "regularity": 0.35,
     "periodicity": 0.30,
     "size": 0.20,
@@ -43,7 +43,7 @@ class PairScore:
     period: float
     jitter: float
     median_bytes: float
-    features: Dict[str, float] = field(default_factory=dict)
+    features: dict[str, float] = field(default_factory=dict)
 
     @property
     def severity(self) -> str:
@@ -66,9 +66,9 @@ class PairScore:
         }
 
 
-def group_by_pair(conns: Iterable[Connection]) -> Dict[PairKey, List[Connection]]:
+def group_by_pair(conns: Iterable[Connection]) -> dict[PairKey, list[Connection]]:
     """Bucket connections by channel, each bucket sorted by timestamp."""
-    groups: Dict[PairKey, List[Connection]] = defaultdict(list)
+    groups: dict[PairKey, list[Connection]] = defaultdict(list)
     for c in conns:
         groups[c.key].append(c)
     for bucket in groups.values():
@@ -78,7 +78,7 @@ def group_by_pair(conns: Iterable[Connection]) -> Dict[PairKey, List[Connection]
 
 def score_pair(
     key: PairKey,
-    conns: List[Connection],
+    conns: list[Connection],
     window_start: float,
     window_end: float,
 ) -> PairScore:
@@ -115,8 +115,8 @@ def score_pair(
 def score_connections(
     conns: Iterable[Connection],
     min_conns: int = 8,
-    allowlist: Optional[Allowlist] = None,
-) -> List[PairScore]:
+    allowlist: Allowlist | None = None,
+) -> list[PairScore]:
     """Score every channel with at least ``min_conns`` connections, best first.
 
     The observation window (used for the coverage feature) is the time span
@@ -128,7 +128,7 @@ def score_connections(
         return []
     window_start = min(c.ts for c in conns)
     window_end = max(c.ts for c in conns)
-    results: List[PairScore] = []
+    results: list[PairScore] = []
     for key, bucket in group_by_pair(conns).items():
         if len(bucket) < max(min_conns, 3):
             continue

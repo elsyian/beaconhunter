@@ -5,17 +5,18 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from typing import List, Optional
+from typing import TextIO
 
 from . import __version__
 from .allowlist import Allowlist
+from .models import Connection
 from .parsers import LogFormatError, load_log
 from .render import detail_report, results_table
 from .scoring import group_by_pair, score_connections, score_pair
 from .simulate import DEFAULT_START, default_beacons, simulate, write_csv, write_zeek
 
 
-def _load_allowlist(args: argparse.Namespace) -> Optional[Allowlist]:
+def _load_allowlist(args: argparse.Namespace) -> Allowlist | None:
     al = Allowlist()
     if getattr(args, "allowlist", None):
         al = Allowlist.from_file(args.allowlist)
@@ -37,8 +38,10 @@ def cmd_scan(args: argparse.Namespace) -> int:
         }
         print(json.dumps(payload, indent=2))
         return 0
-    print(f"beaconhunter {__version__}  |  {len(conns)} connections, "
-          f"{len(results)} channels with >= {args.min_conns} conns\n")
+    print(
+        f"beaconhunter {__version__}  |  {len(conns)} connections, "
+        f"{len(results)} channels with >= {args.min_conns} conns\n"
+    )
     print(results_table(shown))
     if shown and shown[0].score >= 60:
         top = shown[0].key
@@ -56,8 +59,11 @@ def cmd_show(args: argparse.Namespace) -> int:
     if args.port is not None:
         groups = {k: v for k, v in groups.items() if k.port == args.port}
     if not groups:
-        print(f"no connections from {args.src} to {args.dst}"
-              + (f" on port {args.port}" if args.port is not None else ""), file=sys.stderr)
+        print(
+            f"no connections from {args.src} to {args.dst}"
+            + (f" on port {args.port}" if args.port is not None else ""),
+            file=sys.stderr,
+        )
         return 1
     scored = [score_pair(k, v, start, end) for k, v in groups.items() if len(v) >= 2]
     if not scored:
@@ -71,25 +77,36 @@ def cmd_show(args: argparse.Namespace) -> int:
     return 0
 
 
+def _write_sim(conns: list[Connection], out: TextIO, args: argparse.Namespace) -> None:
+    if args.format == "zeek":
+        write_zeek(conns, out, seed=args.seed)
+    else:
+        write_csv(conns, out)
+
+
 def cmd_simulate(args: argparse.Namespace) -> int:
-    beacons = [] if args.no_beacons else default_beacons(
-        args.interval, args.jitter, args.slow_interval, args.slow_jitter)
+    beacons = (
+        []
+        if args.no_beacons
+        else default_beacons(args.interval, args.jitter, args.slow_interval, args.slow_jitter)
+    )
     conns = simulate(hours=args.hours, hosts=args.hosts, seed=args.seed, start=args.start, beacons=beacons)
-    out = sys.stdout if args.output == "-" else open(args.output, "w", encoding="utf-8", newline="")
-    try:
-        if args.format == "zeek":
-            write_zeek(conns, out, seed=args.seed)
-        else:
-            write_csv(conns, out)
-    finally:
-        if out is not sys.stdout:
-            out.close()
+    if args.output == "-":
+        _write_sim(conns, sys.stdout, args)
+    else:
+        with open(args.output, "w", encoding="utf-8", newline="") as fh:
+            _write_sim(conns, fh, args)
     if args.output != "-":
-        print(f"wrote {len(conns)} connections from {args.hosts} hosts over {args.hours:g}h to {args.output}",
-              file=sys.stderr)
+        print(
+            f"wrote {len(conns)} connections from {args.hosts} hosts over {args.hours:g}h to {args.output}",
+            file=sys.stderr,
+        )
         for b in beacons:
-            print(f"  planted beacon: {b.src} -> {b.dst}:{b.port} every {b.interval:g}s "
-                  f"+/- {b.jitter * 100:.0f}%", file=sys.stderr)
+            print(
+                f"  planted beacon: {b.src} -> {b.dst}:{b.port} every {b.interval:g}s "
+                f"+/- {b.jitter * 100:.0f}%",
+                file=sys.stderr,
+            )
     return 0
 
 
@@ -107,13 +124,22 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("scan", help="score every channel in a log and rank suspects")
     s.add_argument("log", help="Zeek conn.log or CSV file")
     s.add_argument("--format", choices=fmts, default="auto", help=fmt_help)
-    s.add_argument("--min-conns", type=int, default=8, metavar="N",
-                   help="ignore channels with fewer connections (default: 8)")
+    s.add_argument(
+        "--min-conns",
+        type=int,
+        default=8,
+        metavar="N",
+        help="ignore channels with fewer connections (default: 8)",
+    )
     s.add_argument("--top", type=int, default=15, metavar="K", help="show the top K channels (default: 15)")
     s.add_argument("--min-score", type=float, default=0.0, help="hide results scoring below this")
     s.add_argument("--allowlist", metavar="FILE", help="file of known-good destinations to suppress")
-    s.add_argument("--allow", action="append", metavar="RULE",
-                   help="extra allowlist rule, e.g. '*:123' or '192.0.2.0/24' (repeatable)")
+    s.add_argument(
+        "--allow",
+        action="append",
+        metavar="RULE",
+        help="extra allowlist rule, e.g. '*:123' or '192.0.2.0/24' (repeatable)",
+    )
     s.add_argument("--json", action="store_true", help="emit machine-readable JSON")
     s.set_defaults(func=cmd_scan)
 
@@ -141,7 +167,7 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
-def main(argv: Optional[List[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         return args.func(args)

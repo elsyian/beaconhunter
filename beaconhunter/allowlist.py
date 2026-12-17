@@ -12,13 +12,14 @@ File format - one entry per line, ``#`` starts a comment::
 from __future__ import annotations
 
 import ipaddress
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Iterable, List, Optional, Tuple, Union
+from typing import TypeAlias
 
 from .models import PairKey
 
-Network = Union[ipaddress.IPv4Network, ipaddress.IPv6Network]
+Network: TypeAlias = ipaddress.IPv4Network | ipaddress.IPv6Network
 
 
 def _parse_net(text: str) -> Network:
@@ -36,8 +37,8 @@ def _in(addr: str, net: Network) -> bool:
 class Allowlist:
     """A set of destination / source rules that suppress results."""
 
-    dst_rules: List[Tuple[Optional[Network], Optional[int]]] = field(default_factory=list)
-    src_rules: List[Network] = field(default_factory=list)
+    dst_rules: list[tuple[Network | None, int | None]] = field(default_factory=list)
+    src_rules: list[Network] = field(default_factory=list)
 
     def add(self, entry: str) -> None:
         """Add one textual rule (see module docstring for syntax)."""
@@ -47,7 +48,7 @@ class Allowlist:
         if entry.startswith("src="):
             self.src_rules.append(_parse_net(entry[4:]))
             return
-        port: Optional[int] = None
+        port: int | None = None
         host = entry
         # Split a trailing :port, but leave bare IPv6 addresses alone.
         if entry.count(":") == 1 or entry.startswith("["):
@@ -72,7 +73,7 @@ class Allowlist:
         return len(self.dst_rules) + len(self.src_rules)
 
     @classmethod
-    def from_lines(cls, lines: Iterable[str]) -> "Allowlist":
+    def from_lines(cls, lines: Iterable[str]) -> Allowlist:
         al = cls()
         for lineno, line in enumerate(lines, 1):
             try:
@@ -82,6 +83,6 @@ class Allowlist:
         return al
 
     @classmethod
-    def from_file(cls, path: Union[str, Path]) -> "Allowlist":
-        with open(path, "r", encoding="utf-8") as fh:
+    def from_file(cls, path: str | Path) -> Allowlist:
+        with open(path, encoding="utf-8") as fh:
             return cls.from_lines(fh)

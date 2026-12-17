@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import statistics
+from collections.abc import Sequence
 from datetime import datetime, timezone
-from typing import List, Sequence
 
 from . import features as F
 from .models import Connection
@@ -42,25 +42,30 @@ def results_table(results: Sequence[PairScore]) -> str:
     if not results:
         return "No channels met the minimum connection count."
     headers = ["#", "SCORE", "", "SEV", "SOURCE", "DESTINATION", "CONNS", "PERIOD", "JITTER", "BYTES"]
-    rows: List[List[str]] = []
+    rows: list[list[str]] = []
     for i, r in enumerate(results, 1):
-        rows.append([
-            str(i),
-            f"{r.score:5.1f}",
-            score_bar(r.score),
-            r.severity,
-            r.key.src,
-            f"{r.key.dst}:{r.key.port}",
-            str(r.conn_count),
-            fmt_duration(r.period),
-            f"{min(r.jitter, 9.99) * 100:.0f}%",
-            f"{r.median_bytes:.0f}",
-        ])
+        rows.append(
+            [
+                str(i),
+                f"{r.score:5.1f}",
+                score_bar(r.score),
+                r.severity,
+                r.key.src,
+                f"{r.key.dst}:{r.key.port}",
+                str(r.conn_count),
+                fmt_duration(r.period),
+                f"{min(r.jitter, 9.99) * 100:.0f}%",
+                f"{r.median_bytes:.0f}",
+            ]
+        )
     widths = [max(len(h), *(len(row[i]) for row in rows)) for i, h in enumerate(headers)]
     right = {0, 1, 6, 7, 8, 9}
 
     def line(cells: Sequence[str]) -> str:
-        return "  ".join(c.rjust(w) if i in right else c.ljust(w) for i, (c, w) in enumerate(zip(cells, widths))).rstrip()
+        return "  ".join(
+            c.rjust(w) if i in right else c.ljust(w)
+            for i, (c, w) in enumerate(zip(cells, widths, strict=False))
+        ).rstrip()
 
     out = [line(headers), line(["-" * w for w in widths])]
     out.extend(line(row) for row in rows)
@@ -113,7 +118,9 @@ def interval_histogram(gaps: Sequence[float], bins: int = 12, width: int = 40) -
     return "\n".join(lines)
 
 
-def detail_report(result: PairScore, conns: Sequence[Connection], window_start: float, window_end: float) -> str:
+def detail_report(
+    result: PairScore, conns: Sequence[Connection], window_start: float, window_end: float
+) -> str:
     """Full drill-down for one channel, used by ``beaconhunter show``."""
     gaps = F.intervals([c.ts for c in conns])
     out = [

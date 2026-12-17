@@ -9,8 +9,9 @@ from __future__ import annotations
 import csv
 import io
 import json
+from collections.abc import Iterable, Iterator
 from pathlib import Path
-from typing import Iterable, Iterator, List, Optional, TextIO, Union
+from typing import TextIO
 
 from .models import Connection
 
@@ -24,7 +25,7 @@ class LogFormatError(ValueError):
     """Raised when a log file cannot be understood."""
 
 
-def _to_int(value: Optional[str]) -> int:
+def _to_int(value: str | None) -> int:
     if value is None or value in _ZEEK_UNSET:
         return 0
     try:
@@ -39,7 +40,7 @@ def parse_zeek_tsv(lines: Iterable[str]) -> Iterator[Connection]:
     The column layout is taken from the ``#fields`` header, so logs with extra
     or reordered columns (e.g. custom Zeek scripts) still parse correctly.
     """
-    fields: Optional[List[str]] = None
+    fields: list[str] | None = None
     sep = "\t"
     for raw in lines:
         line = raw.rstrip("\r\n")
@@ -54,7 +55,7 @@ def parse_zeek_tsv(lines: Iterable[str]) -> Iterator[Connection]:
             continue
         if fields is None:
             raise LogFormatError("Zeek log has no #fields header")
-        row = dict(zip(fields, line.split(sep)))
+        row = dict(zip(fields, line.split(sep), strict=False))
         conn = _zeek_row_to_connection(row)
         if conn is not None:
             yield conn
@@ -75,7 +76,7 @@ def parse_zeek_json(lines: Iterable[str]) -> Iterator[Connection]:
             yield conn
 
 
-def _zeek_row_to_connection(row: dict) -> Optional[Connection]:
+def _zeek_row_to_connection(row: dict) -> Connection | None:
     try:
         ts = float(row["ts"])
         src = row["id.orig_h"]
@@ -130,7 +131,7 @@ def detect_format(head: str) -> str:
     raise LogFormatError("could not detect log format (expected Zeek conn.log or CSV)")
 
 
-def read_connections(stream: TextIO, fmt: str = "auto") -> List[Connection]:
+def read_connections(stream: TextIO, fmt: str = "auto") -> list[Connection]:
     """Read every connection from an open text stream."""
     text = stream.read()
     if fmt == "auto":
@@ -145,7 +146,7 @@ def read_connections(stream: TextIO, fmt: str = "auto") -> List[Connection]:
     raise LogFormatError(f"unknown format: {fmt}")
 
 
-def load_log(path: Union[str, Path], fmt: str = "auto") -> List[Connection]:
+def load_log(path: str | Path, fmt: str = "auto") -> list[Connection]:
     """Load connections from a file on disk."""
-    with open(path, "r", encoding="utf-8", newline="") as fh:
+    with open(path, encoding="utf-8", newline="") as fh:
         return read_connections(fh, fmt)

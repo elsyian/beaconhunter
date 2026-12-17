@@ -17,7 +17,7 @@ from __future__ import annotations
 import bisect
 import math
 import statistics
-from typing import List, Sequence, Tuple
+from collections.abc import Sequence
 
 # Scale factor that makes the MAD a consistent estimator of the standard
 # deviation for normally distributed data.
@@ -29,10 +29,10 @@ def clamp01(x: float) -> float:
     return 0.0 if x < 0 else 1.0 if x > 1 else x
 
 
-def intervals(timestamps: Sequence[float]) -> List[float]:
+def intervals(timestamps: Sequence[float]) -> list[float]:
     """Return the gaps between consecutive (sorted) timestamps, in seconds."""
     ts = sorted(timestamps)
-    return [b - a for a, b in zip(ts, ts[1:])]
+    return [b - a for a, b in zip(ts, ts[1:], strict=False)]
 
 
 def mad(values: Sequence[float]) -> float:
@@ -144,7 +144,7 @@ def coverage_score(
 
 def dominant_period(
     gaps: Sequence[float], tolerance: float = 0.25, bin_fraction: float = 0.05
-) -> Tuple[float, float]:
+) -> tuple[float, float]:
     """Find the most popular interval using a jitter-tolerant histogram.
 
     Intervals are dropped into fine bins (width = ``bin_fraction`` x median

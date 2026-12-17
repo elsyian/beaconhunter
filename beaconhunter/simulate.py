@@ -27,9 +27,10 @@ import csv
 import math
 import random
 import string
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import List, Optional, Sequence, TextIO
+from typing import TextIO
 
 from .models import Connection
 from .parsers import CSV_FIELDS
@@ -59,17 +60,26 @@ class BeaconSpec:
     proto: str = "tcp"
 
 
-def default_beacons(interval: float = 60.0, jitter: float = 0.2,
-                    slow_interval: float = 900.0, slow_jitter: float = 0.1) -> List[BeaconSpec]:
+def default_beacons(
+    interval: float = 60.0, jitter: float = 0.2, slow_interval: float = 900.0, slow_jitter: float = 0.1
+) -> list[BeaconSpec]:
     """The two beacons planted in the shipped sample."""
     return [
         BeaconSpec("10.0.0.23", "203.0.113.50", 443, interval, jitter),
-        BeaconSpec("10.0.0.41", "198.51.100.77", 8443, slow_interval, slow_jitter,
-                   bytes_out=610, bytes_in=180, miss_rate=0.05),
+        BeaconSpec(
+            "10.0.0.41",
+            "198.51.100.77",
+            8443,
+            slow_interval,
+            slow_jitter,
+            bytes_out=610,
+            bytes_in=180,
+            miss_rate=0.05,
+        ),
     ]
 
 
-def host_ips(n: int) -> List[str]:
+def host_ips(n: int) -> list[str]:
     """Internal client addresses; with n=6 these include .23 and .41."""
     return [f"10.0.0.{11 + 6 * i}" for i in range(n)]
 
@@ -78,45 +88,67 @@ def _jittered_size(rng: random.Random, base: int, spread: float = 0.04) -> int:
     return max(1, int(rng.gauss(base, base * spread)))
 
 
-def gen_beacon(rng: random.Random, spec: BeaconSpec, start: float, end: float) -> List[Connection]:
+def gen_beacon(rng: random.Random, spec: BeaconSpec, start: float, end: float) -> list[Connection]:
     """Timer-driven check-ins: sleep * uniform(1-j, 1+j), with optional misses."""
-    out: List[Connection] = []
+    out: list[Connection] = []
     t = start + rng.uniform(0, spec.interval)
     while t < end:
         if rng.random() >= spec.miss_rate:
             tasked = rng.random() < spec.task_rate
-            out.append(Connection(
-                ts=round(t, 6), src=spec.src, dst=spec.dst, port=spec.port, proto=spec.proto,
-                bytes_out=_jittered_size(rng, spec.bytes_out),
-                bytes_in=_jittered_size(rng, spec.bytes_in) * (rng.randint(20, 200) if tasked else 1),
-            ))
+            out.append(
+                Connection(
+                    ts=round(t, 6),
+                    src=spec.src,
+                    dst=spec.dst,
+                    port=spec.port,
+                    proto=spec.proto,
+                    bytes_out=_jittered_size(rng, spec.bytes_out),
+                    bytes_in=_jittered_size(rng, spec.bytes_in) * (rng.randint(20, 200) if tasked else 1),
+                )
+            )
         t += spec.interval * rng.uniform(1 - spec.jitter, 1 + spec.jitter)
     return out
 
 
-def gen_poisson(rng: random.Random, src: str, dst: str, port: int, proto: str,
-                start: float, end: float, mean_gap_fn, out_size: int, in_size: int) -> List[Connection]:
+def gen_poisson(
+    rng: random.Random,
+    src: str,
+    dst: str,
+    port: int,
+    proto: str,
+    start: float,
+    end: float,
+    mean_gap_fn: Callable[[float], float],
+    out_size: int,
+    in_size: int,
+) -> list[Connection]:
     """Memoryless traffic whose mean gap may depend on time of day."""
-    out: List[Connection] = []
+    out: list[Connection] = []
     t = start
     while True:
         t += rng.expovariate(1.0 / mean_gap_fn(t))
         if t >= end:
             return out
-        out.append(Connection(
-            ts=round(t, 6), src=src, dst=dst, port=port, proto=proto,
-            bytes_out=int(rng.lognormvariate(math.log(out_size), 0.6)),
-            bytes_in=int(rng.lognormvariate(math.log(in_size), 0.9)),
-        ))
+        out.append(
+            Connection(
+                ts=round(t, 6),
+                src=src,
+                dst=dst,
+                port=port,
+                proto=proto,
+                bytes_out=int(rng.lognormvariate(math.log(out_size), 0.6)),
+                bytes_in=int(rng.lognormvariate(math.log(in_size), 0.9)),
+            )
+        )
 
 
 def _hour(ts: float) -> int:
     return datetime.fromtimestamp(ts, tz=timezone.utc).hour
 
 
-def gen_browsing(rng: random.Random, src: str, start: float, end: float) -> List[Connection]:
+def gen_browsing(rng: random.Random, src: str, start: float, end: float) -> list[Connection]:
     """Office-hours browsing sessions made of short bursts to several sites."""
-    out: List[Connection] = []
+    out: list[Connection] = []
     day = start - (start % 86400)  # midnight UTC of the first day
     while day < end:
         for _ in range(rng.randint(5, 12)):
@@ -127,32 +159,55 @@ def gen_browsing(rng: random.Random, src: str, start: float, end: float) -> List
                 t = session + rng.uniform(0, 300)
                 for _ in range(rng.randint(2, 25)):
                     t += rng.expovariate(1 / 1.5)
-                    out.append(Connection(
-                        ts=round(t, 6), src=src, dst=site, port=rng.choice((443, 443, 443, 80)), proto="tcp",
-                        bytes_out=int(rng.lognormvariate(math.log(900), 0.7)),
-                        bytes_in=int(rng.lognormvariate(math.log(40_000), 1.4)),
-                    ))
+                    out.append(
+                        Connection(
+                            ts=round(t, 6),
+                            src=src,
+                            dst=site,
+                            port=rng.choice((443, 443, 443, 80)),
+                            proto="tcp",
+                            bytes_out=int(rng.lognormvariate(math.log(900), 0.7)),
+                            bytes_in=int(rng.lognormvariate(math.log(40_000), 1.4)),
+                        )
+                    )
         day += 86400
     return out
 
 
-def simulate(hours: float = 24.0, hosts: int = 6, seed: int = 1337, start: float = DEFAULT_START,
-             beacons: Optional[Sequence[BeaconSpec]] = None) -> List[Connection]:
+def simulate(
+    hours: float = 24.0,
+    hosts: int = 6,
+    seed: int = 1337,
+    start: float = DEFAULT_START,
+    beacons: Sequence[BeaconSpec] | None = None,
+) -> list[Connection]:
     """Generate benign traffic plus the given beacons, sorted by time."""
     rng = random.Random(seed)
     end = start + hours * 3600
     beacons = default_beacons() if beacons is None else beacons
-    conns: List[Connection] = []
+    conns: list[Connection] = []
     for i, src in enumerate(host_ips(hosts)):
         conns += gen_browsing(rng, src, start, end)
-        conns += gen_poisson(rng, src, DNS_SERVER, 53, "udp", start, end,
-                             lambda t: 90.0 if 8 <= _hour(t) < 18 else 600.0, 70, 140)
+        conns += gen_poisson(
+            rng,
+            src,
+            DNS_SERVER,
+            53,
+            "udp",
+            start,
+            end,
+            lambda t: 90.0 if 8 <= _hour(t) < 18 else 600.0,
+            70,
+            140,
+        )
         # NTP: every 1024 s with tiny drift - periodic but benign.
-        conns += gen_beacon(rng, BeaconSpec(src, NTP_SERVER, 123, 1024, 0.02, 48, 48, task_rate=0, proto="udp"),
-                            start, end)
+        conns += gen_beacon(
+            rng, BeaconSpec(src, NTP_SERVER, 123, 1024, 0.02, 48, 48, task_rate=0, proto="udp"), start, end
+        )
         # A few update checks a day, well below --min-conns.
-        conns += gen_beacon(rng, BeaconSpec(src, UPDATE_SERVER, 443, 4 * 3600, 0.3, 1500, 9000, task_rate=0),
-                            start, end)
+        conns += gen_beacon(
+            rng, BeaconSpec(src, UPDATE_SERVER, 443, 4 * 3600, 0.3, 1500, 9000, task_rate=0), start, end
+        )
         if i % 2 == 0:
             conns += gen_poisson(rng, src, CHAT_SERVER, 443, "tcp", start, end, lambda t: 150.0, 600, 900)
     for spec in beacons:
@@ -173,11 +228,36 @@ def write_zeek(conns: Sequence[Connection], fh: TextIO, seed: int = 0) -> None:
     """Write connections as a minimal but valid Zeek conn.log (TSV)."""
     rng = random.Random(seed)
     alphabet = string.ascii_letters + string.digits
-    fields = ["ts", "uid", "id.orig_h", "id.orig_p", "id.resp_h", "id.resp_p", "proto",
-              "service", "duration", "orig_bytes", "resp_bytes", "conn_state"]
-    types = ["time", "string", "addr", "port", "addr", "port", "enum",
-             "string", "interval", "count", "count", "string"]
+    fields = [
+        "ts",
+        "uid",
+        "id.orig_h",
+        "id.orig_p",
+        "id.resp_h",
+        "id.resp_p",
+        "proto",
+        "service",
+        "duration",
+        "orig_bytes",
+        "resp_bytes",
+        "conn_state",
+    ]
+    types = [
+        "time",
+        "string",
+        "addr",
+        "port",
+        "addr",
+        "port",
+        "enum",
+        "string",
+        "interval",
+        "count",
+        "count",
+        "string",
+    ]
     fh.write("#separator \\x09\n#set_separator\t,\n#empty_field\t(empty)\n#unset_field\t-\n")
+
     def stamp(ts: float) -> str:
         return datetime.fromtimestamp(ts, tz=timezone.utc).strftime("%Y-%m-%d-%H-%M-%S")
 
@@ -189,8 +269,19 @@ def write_zeek(conns: Sequence[Connection], fh: TextIO, seed: int = 0) -> None:
     services = {53: "dns", 80: "http", 123: "ntp", 443: "ssl", 8443: "ssl"}
     for c in conns:
         uid = "C" + "".join(rng.choice(alphabet) for _ in range(17))
-        row = [f"{c.ts:.6f}", uid, c.src, str(rng.randint(49152, 65535)), c.dst, str(c.port), c.proto,
-               services.get(c.port, "-"), f"{rng.uniform(0.01, 2.0):.6f}", str(c.bytes_out), str(c.bytes_in),
-               "SF"]
+        row = [
+            f"{c.ts:.6f}",
+            uid,
+            c.src,
+            str(rng.randint(49152, 65535)),
+            c.dst,
+            str(c.port),
+            c.proto,
+            services.get(c.port, "-"),
+            f"{rng.uniform(0.01, 2.0):.6f}",
+            str(c.bytes_out),
+            str(c.bytes_in),
+            "SF",
+        ]
         fh.write("\t".join(row) + "\n")
     fh.write("#close\t" + stamp(last) + "\n")
