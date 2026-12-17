@@ -1,0 +1,6 @@
+# beaconhunter allowlist - known-good periodic traffic.
+# One rule per line: IP, CIDR, IP:port, *:port, or src=IP/CIDR.
+
+192.0.2.123:123        # internal NTP pool (polls every 1024 s)
+198.51.100.20:443      # OS update service
+10.0.0.2:53            # internal DNS resolver
