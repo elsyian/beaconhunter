@@ -6,6 +6,7 @@ File format - one entry per line, ``#`` starts a comment::
     198.51.100.0/24        # a CIDR range, any port
     192.0.2.10:443         # IP (or CIDR) on one port
     *:123                  # any destination on port 123
+    [2001:db8::1]:443      # IPv6 with a port needs brackets
     src=10.0.0.5           # ignore everything from one source (e.g. a scanner)
 """
 
@@ -33,6 +34,29 @@ def _in(addr: str, net: Network) -> bool:
         return False
 
 
+def _parse_port(text: str) -> int:
+    if not text.strip().isdigit() or not 0 <= int(text) <= 65535:
+        raise ValueError(f"invalid port {text!r}")
+    return int(text)
+
+
+def _split_port(entry: str) -> tuple[str, int | None]:
+    """Split ``host[:port]``; IPv6 needs brackets to carry a port (``[2001:db8::1]:443``)."""
+    if entry.startswith("["):
+        host, sep, rest = entry[1:].partition("]")
+        if not sep:
+            raise ValueError(f"unclosed '[' in {entry!r}")
+        if not rest:
+            return host, None
+        if not rest.startswith(":"):
+            raise ValueError(f"expected ':port' after ']' in {entry!r}")
+        return host, _parse_port(rest[1:])
+    if entry.count(":") == 1:  # IPv4/CIDR/* with a port; bare IPv6 has several colons
+        host, _, port_text = entry.partition(":")
+        return host.strip(), _parse_port(port_text)
+    return entry, None
+
+
 @dataclass
 class Allowlist:
     """A set of destination / source rules that suppress results."""
@@ -48,14 +72,14 @@ class Allowlist:
         if entry.startswith("src="):
             self.src_rules.append(_parse_net(entry[4:]))
             return
-        port: int | None = None
-        host = entry
-        # Split a trailing :port, but leave bare IPv6 addresses alone.
-        if entry.count(":") == 1 or entry.startswith("["):
-            host, _, port_text = entry.rpartition(":")
-            host = host.strip("[]")
-            port = int(port_text)
-        net = None if host in ("*", "") else _parse_net(host)
+        host, port = _split_port(entry)
+        if host == "*":
+            if port is None:
+                # A bare "*" would silently suppress every result.
+                raise ValueError("'*' needs a port (e.g. '*:123'); refusing to allowlist everything")
+            net = None
+        else:
+            net = _parse_net(host)
         self.dst_rules.append((net, port))
 
     def matches(self, key: PairKey) -> bool:
