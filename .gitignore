@@ -8,6 +8,12 @@ venv/
 .pytest_cache/
 .coverage
 htmlcov/
+coverage.xml
+.mypy_cache/
+.ruff_cache/
+
+# Generated GitHub Pages output (built in CI by scripts/build_site.py)
+site/
 .idea/
 .vscode/
 .DS_Store
