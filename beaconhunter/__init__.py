@@ -1,6 +1,6 @@
 """beaconhunter - find command-and-control beaconing in connection logs."""
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 
 from .models import Connection, PairKey  # noqa: E402
 from .scoring import PairScore, score_connections  # noqa: E402
