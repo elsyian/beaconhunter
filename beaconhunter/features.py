@@ -4,9 +4,9 @@ Every ``*_score`` function returns a float in ``[0, 1]`` where 1 means
 "looks exactly like a machine checking in on a timer". The helpers are pure
 functions over plain lists so they are easy to test and reason about.
 
-Why robust statistics?  Real implants add *jitter* (Cobalt Strike's
-``sleep 60 20`` means 60 s +/- 20 %) precisely to defeat naive "standard
-deviation is ~0" detectors. A single missed check-in (laptop lid closed,
+Why robust statistics?  Real implants add *jitter* (for example Cobalt
+Strike's ``sleep 60 20`` randomises each 60 s sleep by up to 20 %) precisely
+to defeat naive "standard deviation is ~0" detectors. A single missed check-in (laptop lid closed,
 proxy hiccup) produces one huge interval that wrecks a mean/stdev but barely
 moves a median/MAD. So the timing features below lean on medians, quartiles
 and histograms rather than means.
@@ -22,6 +22,9 @@ from collections.abc import Sequence
 # Scale factor that makes the MAD a consistent estimator of the standard
 # deviation for normally distributed data.
 MAD_TO_SIGMA = 1.4826
+
+# Score used when a feature has no information either way.
+NEUTRAL = 0.5
 
 
 def clamp01(x: float) -> float:
@@ -65,7 +68,9 @@ def regularity_score(gaps: Sequence[float]) -> float:
     jitter gives rcv ~= 0.15 (score ~0.85); a memoryless (Poisson) process
     such as human browsing has rcv ~= 1 (score ~0).
     """
-    if len(gaps) < 2:
+    if len(gaps) < 2 or statistics.median(gaps) <= 0:
+        # A median gap of zero means most connections share a timestamp: a
+        # burst (parallel connections, duplicated log lines), not a timer.
         return 0.0
     return clamp01(1.0 - robust_cv(gaps))
 
@@ -88,12 +93,13 @@ def bowley_skewness(values: Sequence[float]) -> float:
 def skew_score(gaps: Sequence[float]) -> float:
     """Feature 2 - symmetry of the interval distribution.
 
-    Jitter is usually applied symmetrically (sleep * uniform(1-j, 1+j)), so a
-    beacon's intervals are symmetric about the median (Bowley ~ 0). Human
+    Most implants draw their jitter uniformly (either ``sleep * uniform(1-j, 1+j)``
+    or ``sleep - uniform(0, j*sleep)``); a uniform distribution is symmetric
+    about its median, so a beacon's intervals have Bowley skewness ~ 0. Human
     activity is heavily right-skewed: lots of short gaps, a long tail of
     long ones. Score = ``1 - |bowley|``.
     """
-    if len(gaps) < 3:
+    if len(gaps) < 3 or statistics.median(gaps) <= 0:
         return 0.0
     return clamp01(1.0 - abs(bowley_skewness(gaps)))
 
@@ -108,6 +114,11 @@ def size_score(sizes: Sequence[float]) -> float:
     """
     if len(sizes) < 2:
         return 0.0
+    if statistics.median(sizes) <= 0:
+        # Mostly zero bytes usually means "unknown" (Zeek writes ``-`` for
+        # unset byte counts, e.g. failed handshakes). That is no evidence
+        # either way, so return a neutral score rather than a perfect one.
+        return NEUTRAL
     return clamp01(1.0 - robust_cv(sizes))
 
 

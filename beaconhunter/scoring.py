@@ -18,6 +18,7 @@ import statistics
 from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass, field
+from typing import Any
 
 from . import features as F
 from .allowlist import Allowlist
@@ -53,7 +54,7 @@ class PairScore:
             return "MEDIUM"
         return "LOW"
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> dict[str, Any]:
         data = asdict(self)
         data.pop("key")
         return {
@@ -82,7 +83,12 @@ def score_pair(
     window_start: float,
     window_end: float,
 ) -> PairScore:
-    """Compute all features and the combined score for one channel."""
+    """Compute all features and the combined score for one channel.
+
+    ``conns`` must be sorted by timestamp (as :func:`group_by_pair` returns them).
+    """
+    if not conns:
+        raise ValueError(f"no connections to score for {key}")
     ts = [c.ts for c in conns]
     gaps = F.intervals(ts)
     sizes = [float(c.total_bytes) for c in conns]
