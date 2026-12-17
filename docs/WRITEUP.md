@@ -45,6 +45,7 @@ def robust_cv(values):
     mad = statistics.median(abs(v - med) for v in values)
     return 1.4826 * mad / med
 
+
 regularity = clamp01(1 - robust_cv(gaps))
 ```
 
