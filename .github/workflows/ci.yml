@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.9", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install
+        run: python -m pip install .
+      - name: Unit tests
+        run: python -m unittest discover -s tests -v
+      - name: Smoke test the CLI
+        run: |
+          beaconhunter simulate -o /tmp/demo.csv --hours 6
+          beaconhunter scan /tmp/demo.csv --allowlist samples/allowlist.txt --top 5
+          beaconhunter scan samples/conn.log --json --top 2
+          beaconhunter show samples/sample.csv 10.0.0.23 203.0.113.50 --port 443
