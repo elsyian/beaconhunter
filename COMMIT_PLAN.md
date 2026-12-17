@@ -20,7 +20,7 @@ A suggested order for building this repository up step by step. Each commit shou
 6. **`feat(scoring): group channels and combine features into 0-100 score`**
    `beaconhunter/scoring.py` (`PairScore`, `group_by_pair`, `score_pair`, `score_connections`, severity bands).
 
-7. **`feat(simulate): synthetic office traffic with planted beacons`**
+7. **`feat(simulate): simulated office traffic with planted beacons`**
    `beaconhunter/simulate.py` (browsing, DNS, chat, NTP, update checks, fast + slow beacons, CSV writer), `tests/test_detection.py` (beacons outrank benign, jitter robustness, random traffic scores low).
 
 8. **`feat(cli): scan and simulate commands with table output`**

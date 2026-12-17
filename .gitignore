@@ -12,7 +12,7 @@ htmlcov/
 .vscode/
 .DS_Store
 
-# Real logs should never be committed - only the synthetic samples/.
+# Real logs should never be committed - only the simulated samples/.
 *.log
 !samples/*.log
 *.pcap

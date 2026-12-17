@@ -202,7 +202,7 @@ Tactic: [TA0011 - Command and Control](https://attack.mitre.org/tactics/TA0011/)
 - **Very high jitter erodes timing features.** On simulated data a 60 s beacon scores ~86 at +/-30% jitter, ~73 (MEDIUM) at +/-50% and ~64 at +/-70% - still well above benign traffic (~30), but no longer HIGH. Non-uniform sleep distributions (e.g. exponential) would hide much better.
 - **Needs enough data.** A 6-hour beacon in a 1-day log is only 4 connections. Run it over longer windows for slow beacons.
 - **In-memory.** The whole log is loaded at once; fine for days of a small network, not for a month of a data centre.
-- **Synthetic validation.** The tests and samples use simulated traffic; real-world tuning of weights and thresholds would need labelled data.
+- **Validated on simulated data only.** The tests and samples use generated traffic; real-world tuning of weights and thresholds would need labelled data.
 
 ## Roadmap
 

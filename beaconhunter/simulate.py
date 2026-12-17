@@ -1,4 +1,4 @@
-"""Synthetic traffic generator so anyone can demo beaconhunter without a SOC.
+"""Simulated traffic generator so anyone can demo beaconhunter without a SOC.
 
 Produces a day (by default) of plausible small-office traffic from several
 hosts and plants C2 beacons inside it. All addresses are from the RFC 5737
