@@ -1,6 +1,8 @@
 """The GitHub Pages builder produces a report from the shipped sample."""
 
+import contextlib
 import importlib.util
+import io
 import tempfile
 import unittest
 from pathlib import Path
@@ -15,7 +17,8 @@ class BuildSiteTests(unittest.TestCase):
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         with tempfile.TemporaryDirectory() as tmp:
-            self.assertEqual(module.main(["-o", tmp]), 0)
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(module.main(["-o", tmp]), 0)
             page = (Path(tmp) / "index.html").read_text(encoding="utf-8")
         self.assertIn("beaconhunter live demo", page)
         self.assertIn("198.51.100.77:8443", page)
