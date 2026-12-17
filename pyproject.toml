@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "beaconhunter"
+version = "0.4.0"
+description = "Find command-and-control beaconing in Zeek conn.log and CSV connection logs."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "Benjamin Norris" }]
+keywords = ["security", "threat-hunting", "zeek", "c2", "beaconing", "network-detection", "blue-team"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Topic :: Security",
+    "Topic :: System :: Networking :: Monitoring",
+    "Environment :: Console",
+]
+dependencies = []
+
+[project.scripts]
+beaconhunter = "beaconhunter.cli:main"
+
+[tool.setuptools]
+packages = ["beaconhunter"]
