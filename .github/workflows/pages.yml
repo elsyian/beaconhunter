@@ -25,7 +25,7 @@ jobs:
       - name: Build demo report
         run: python scripts/build_site.py -o site
       - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v4
         with:
           path: site
 
